@@ -1,0 +1,1001 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>킹피스 2D (King Piece 2D)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; touch-action: none; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #07131f; font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; color: #fff; }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  /* HUD */
+  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+  .top-left { position: absolute; top: 12px; left: 12px; display: flex; flex-direction: column; gap: 6px; pointer-events: auto; }
+  .stat-card { background: rgba(10, 22, 38, 0.85); border: 1px solid rgba(255, 215, 0, 0.35); border-radius: 10px; padding: 8px 12px; backdrop-filter: blur(4px); min-width: 220px; box-shadow: 0 4px 12px rgba(0,0,0,0.45); }
+  .row { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: bold; margin-bottom: 4px; }
+  .bar-bg { width: 100%; height: 10px; background: #1a2639; border-radius: 5px; overflow: hidden; margin-bottom: 5px; border: 1px solid rgba(255,255,255,0.1); }
+  .bar-fill { height: 100%; transition: width 0.15s; }
+  #hp-bar { background: linear-gradient(90deg, #ff3b30, #ff6b6b); width: 100%; }
+  #en-bar { background: linear-gradient(90deg, #007aff, #38bdf8); width: 100%; }
+  #exp-bar { background: linear-gradient(90deg, #f59e0b, #fde047); width: 0%; }
+  .badge { display: inline-block; padding: 2px 7px; border-radius: 6px; font-size: 11px; font-weight: bold; cursor: pointer; }
+
+  .top-menu { position: absolute; top: 12px; right: 175px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 440px; pointer-events: auto; }
+  .menu-btn { background: rgba(15, 30, 50, 0.88); color: #fff; border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 8px; padding: 7px 10px; font-size: 12px; font-weight: bold; cursor: pointer; box-shadow: 0 3px 8px rgba(0,0,0,0.4); transition: transform 0.1s, background 0.15s; }
+  .menu-btn:active { transform: scale(0.94); }
+  .menu-btn.gold { border-color: #fbbf24; color: #fde047; }
+
+  /* Minimap */
+  #minimap-wrap { position: absolute; top: 12px; right: 12px; width: 150px; height: 150px; border-radius: 12px; overflow: hidden; border: 2px solid rgba(255, 215, 0, 0.5); background: rgba(6, 18, 32, 0.9); box-shadow: 0 4px 12px rgba(0,0,0,0.5); pointer-events: auto; }
+  #minimap { width: 100%; height: 100%; }
+  #island-label { position: absolute; top: 168px; right: 12px; background: rgba(10, 22, 38, 0.85); padding: 4px 10px; border-radius: 8px; font-size: 12px; font-weight: bold; color: #7dd3fc; border: 1px solid rgba(125,211,252,0.3); text-align: right; }
+
+  /* Skill Bar (PC / Reference) */
+  .skill-bar { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; pointer-events: auto; }
+  .skill-slot { width: 54px; height: 54px; border-radius: 10px; background: rgba(12, 25, 42, 0.9); border: 2px solid rgba(255,255,255,0.25); display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; cursor: pointer; overflow: hidden; }
+  .skill-slot .key { position: absolute; top: 2px; left: 5px; font-size: 10px; color: #fbbf24; font-weight: bold; }
+  .skill-slot .name { font-size: 11px; font-weight: bold; text-align: center; line-height: 1.1; margin-top: 6px; }
+  .cd-overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.72); display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: bold; color: #fff; }
+
+  /* Touch Controls */
+  #joy-zone { position: absolute; bottom: 20px; left: 20px; width: 140px; height: 140px; border-radius: 50%; background: rgba(255,255,255,0.06); border: 2px solid rgba(255,255,255,0.18); pointer-events: auto; }
+  #joy-knob { position: absolute; top: 45px; left: 45px; width: 50px; height: 50px; border-radius: 50%; background: rgba(255, 215, 0, 0.55); border: 2px solid #fde047; pointer-events: none; }
+
+  #action-pad { position: absolute; bottom: 20px; right: 20px; width: 190px; height: 190px; pointer-events: auto; }
+  .pad-btn { position: absolute; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: bold; color: #fff; border: 2px solid rgba(255,255,255,0.35); box-shadow: 0 4px 10px rgba(0,0,0,0.5); }
+  #btn-atk { right: 8px; bottom: 8px; width: 74px; height: 74px; background: radial-gradient(circle, #ef4444, #991b1b); font-size: 15px; }
+  #btn-dash { right: 94px; bottom: 8px; width: 52px; height: 52px; background: rgba(30, 58, 138, 0.85); font-size: 11px; }
+  #btn-z { right: 92px; bottom: 70px; width: 48px; height: 48px; background: rgba(15, 118, 110, 0.85); font-size: 12px; }
+  #btn-x { right: 64px; bottom: 124px; width: 48px; height: 48px; background: rgba(3, 105, 161, 0.85); font-size: 12px; }
+  #btn-c { right: 8px; bottom: 136px; width: 48px; height: 48px; background: rgba(126, 34, 206, 0.85); font-size: 12px; }
+  #btn-v { right: 8px; bottom: 86px; width: 44px; height: 44px; background: rgba(190, 18, 60, 0.9); font-size: 11px; border-color: #fde047; }
+
+  /* Modals */
+  .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.72); z-index: 50; display: none; align-items: center; justify-content: center; padding: 16px; pointer-events: auto; }
+  .modal-backdrop.open { display: flex; }
+  .modal { background: #0f1e32; border: 2px solid #fbbf24; border-radius: 14px; width: 100%; max-width: 660px; max-height: 84vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 12px 32px rgba(0,0,0,0.7); }
+  .modal-header { padding: 14px 18px; background: #162b47; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.12); }
+  .modal-header h2 { font-size: 17px; color: #fde047; }
+  .close-btn { background: #ef4444; border: none; color: #fff; width: 28px; height: 28px; border-radius: 6px; font-weight: bold; cursor: pointer; }
+  .modal-body { padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+  .card { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.14); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+  .card.active { border-color: #fde047; background: rgba(251, 191, 36, 0.12); }
+  .action-btn { background: #2563eb; color: #fff; border: none; border-radius: 6px; padding: 7px 10px; font-weight: bold; font-size: 12px; cursor: pointer; }
+  .action-btn.gold { background: #d97706; }
+  .action-btn.green { background: #059669; }
+  .action-btn:disabled { background: #475569; cursor: not-allowed; opacity: 0.6; }
+
+  /* Cut-in Banner */
+  #cutin { position: fixed; top: 34%; left: 0; right: 0; height: 96px; background: linear-gradient(90deg, transparent, rgba(185, 28, 28, 0.92), rgba(234, 179, 8, 0.92), transparent); transform: skewY(-3deg) scaleY(0); transition: transform 0.16s ease-out; z-index: 40; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; border-top: 2px solid #fff; border-bottom: 2px solid #fff; }
+  #cutin.show { transform: skewY(-3deg) scaleY(1); }
+  #cutin-title { font-size: 26px; font-weight: 900; text-shadow: 0 3px 10px #000; letter-spacing: 2px; }
+  #cutin-sub { font-size: 13px; color: #fef08a; font-weight: bold; }
+
+  #toast { position: fixed; top: 82px; left: 50%; transform: translateX(-50%); background: rgba(15, 23, 42, 0.92); border: 1px solid #fbbf24; color: #fde047; padding: 7px 16px; border-radius: 20px; font-size: 13px; font-weight: bold; z-index: 45; opacity: 0; transition: opacity 0.25s; pointer-events: none; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud">
+  <div class="top-left">
+    <div class="stat-card">
+      <div class="row">
+        <span id="lv-txt">Lv.1 해적 루키</span>
+        <span id="diff-badge" class="badge" style="background:#16a34a;" onclick="openModal('diff-modal')">보통 (NORMAL)</span>
+      </div>
+      <div class="bar-bg"><div id="hp-bar" class="bar-fill"></div></div>
+      <div class="bar-bg"><div id="en-bar" class="bar-fill"></div></div>
+      <div class="bar-bg" style="height:6px;"><div id="exp-bar" class="bar-fill"></div></div>
+      <div class="row" style="margin-bottom:0; font-size:12px;">
+        <span style="color:#fde047;">💰 <span id="beli-txt">2,500</span> Beli</span>
+        <span style="color:#38bdf8;" id="equip-txt">🍎 이글이글 | ⚔️ 커틀러스</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="top-menu">
+    <button class="menu-btn gold" onclick="openModal('fruit-modal')">🎲 열매 뽑기</button>
+    <button class="menu-btn" onclick="openModal('sword-modal')">⚔️ 8대 명검</button>
+    <button class="menu-btn" onclick="openModal('quest-modal')">📜 퀘스트</button>
+    <button class="menu-btn" onclick="openModal('stat-modal')">📊 스탯 (<span id="sp-txt">0</span>)</button>
+    <button class="menu-btn" onclick="openModal('diff-modal')">⚙️ 난이도</button>
+  </div>
+
+  <div id="minimap-wrap"><canvas id="minimap" width="150" height="150"></canvas></div>
+  <div id="island-label">📍 시작의 항구</div>
+
+  <div class="skill-bar">
+    <div class="skill-slot" onclick="useSkill(0)"><span class="key">Z</span><span class="name" id="sk-0">화권</span><div class="cd-overlay" id="cd-0" style="display:none"></div></div>
+    <div class="skill-slot" onclick="useSkill(1)"><span class="key">X</span><span class="name" id="sk-1">화염기둥</span><div class="cd-overlay" id="cd-1" style="display:none"></div></div>
+    <div class="skill-slot" onclick="useSkill(2)"><span class="key">C</span><span class="name" id="sk-2">십자화</span><div class="cd-overlay" id="cd-2" style="display:none"></div></div>
+    <div class="skill-slot" onclick="useSkill(3)" style="border-color:#fde047;"><span class="key">V</span><span class="name" id="sk-3">대염제</span><div class="cd-overlay" id="cd-3" style="display:none"></div></div>
+  </div>
+
+  <!-- Tablet Multi-touch -->
+  <div id="joy-zone"><div id="joy-knob"></div></div>
+  <div id="action-pad">
+    <div id="btn-atk" class="pad-btn">⚔️ 공격</div>
+    <div id="btn-dash" class="pad-btn">💨 대시</div>
+    <div id="btn-z" class="pad-btn">Z</div>
+    <div id="btn-x" class="pad-btn">X</div>
+    <div id="btn-c" class="pad-btn">C</div>
+    <div id="btn-v" class="pad-btn">V 궁극</div>
+  </div>
+</div>
+
+<div id="cutin"><div id="cutin-title">대염제 · 염제!</div><div id="cutin-sub">이글이글 열매 극의</div></div>
+<div id="toast"></div>
+
+<!-- Fruit Gacha Modal -->
+<div id="fruit-modal" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-header"><h2>🎲 악마의 열매 뽑기 & 수집 도감 (B)</h2><button class="close-btn" onclick="closeModals()">✕</button></div>
+    <div class="modal-body">
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; background:rgba(0,0,0,0.3); padding:10px; border-radius:10px;">
+        <button class="action-btn gold" onclick="rollFruit(1)">🎲 일반 뽑기 (1,500 Beli)</button>
+        <button class="action-btn" style="background:#9333ea;" onclick="rollFruit(2)">👑 신화 확률 3배 뽑기 (6,000 Beli)</button>
+        <span id="gacha-result" style="font-size:13px; font-weight:bold; color:#fde047;">보유 베리: 2,500 Beli</span>
+      </div>
+      <div id="fruit-list" class="grid-2"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Sword Modal -->
+<div id="sword-modal" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-header"><h2>⚔️ 8대 명검 대장간 & +10 강화 (K)</h2><button class="close-btn" onclick="closeModals()">✕</button></div>
+    <div class="modal-body"><div id="sword-list" class="grid-2"></div></div>
+  </div>
+</div>
+
+<!-- Quest Modal -->
+<div id="quest-modal" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-header"><h2>📜 현상금 토벌 퀘스트 (Q)</h2><button class="close-btn" onclick="closeModals()">✕</button></div>
+    <div class="modal-body"><div id="quest-list" class="grid-2"></div></div>
+  </div>
+</div>
+
+<!-- Stat Modal -->
+<div id="stat-modal" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-header"><h2>📊 해적 능력치 분배 (S)</h2><button class="close-btn" onclick="closeModals()">✕</button></div>
+    <div class="modal-body" id="stat-list"></div>
+  </div>
+</div>
+
+<!-- Difficulty Modal -->
+<div id="diff-modal" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-header"><h2>⚙️ 실시간 난이도 설정 (N)</h2><button class="close-btn" onclick="closeModals()">✕</button></div>
+    <div class="modal-body" id="diff-list"></div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const miniCanvas = document.getElementById('minimap');
+const mctx = miniCanvas.getContext('2d');
+
+function resize() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+// --- GAME DATA ---
+const DIFFICULTIES = [
+  { id: 'easy', name: '쉬움 (EASY)', mult: 0.6, reward: 0.8, color: '#16a34a', desc: '적 체력/공격력 0.6배 · 쾌적한 탐험' },
+  { id: 'normal', name: '보통 (NORMAL)', mult: 1.0, reward: 1.0, color: '#2563eb', desc: '표준 밸런스 · 기본 난이도' },
+  { id: 'hard', name: '어려움 (HARD)', mult: 1.6, reward: 1.5, color: '#d97706', desc: '적 체력/공격력 1.6배 · 탄막 강화' },
+  { id: 'nightmare', name: '악몽 (NIGHTMARE)', mult: 2.5, reward: 2.4, color: '#dc2626', desc: '적 2.5배 · 보스 상시 광폭화 & 초고속 탄막' }
+];
+let currentDiff = DIFFICULTIES[1];
+
+const FRUITS = [
+  { id: 'mera', name: '이글이글 열매', rarity: '희귀', color: '#f97316', skills: ['화권', '화염기둥', '십자화', '대염제·염제'], mult: [1.2, 1.5, 2.0, 3.2] },
+  { id: 'goro', name: '번개번개 열매', rarity: '전설', color: '#38bdf8', skills: ['엘 토르', '뇌조', '방전', '뇌영·만뢰'], mult: [1.3, 1.6, 2.2, 3.5] },
+  { id: 'hie', name: '얼음얼음 열매', rarity: '희귀', color: '#67e8f9', skills: ['아이스 볼', '파르티잔', '아이스 에이지', '빙하 시대'], mult: [1.2, 1.4, 2.1, 3.1] },
+  { id: 'mochi', name: '떡떡 열매', rarity: '전설', color: '#f472b6', skills: ['각떡', '떡 폭포', '무쌍 도넛', '참·절떡'], mult: [1.4, 1.7, 2.3, 3.6] },
+  { id: 'uo', name: '용용 열매 (청룡)', rarity: '신화', color: '#10b981', skills: ['열식', '괴풍', '용권 회오리', '화룡대거'], mult: [1.5, 1.9, 2.6, 4.2] },
+  { id: 'yami', name: '어둠어둠 열매', rarity: '전설', color: '#7e22ce', skills: ['블랙홀', '어둠의 소용돌이', '해방', '암수·제왕'], mult: [1.3, 1.7, 2.3, 3.5] },
+  { id: 'pika', name: '빛빛 열매', rarity: '전설', color: '#fde047', skills: ['레이저', '팔척경곡옥', '천총운검', '광속 대폭발'], mult: [1.4, 1.7, 2.2, 3.6] },
+  { id: 'gura', name: '흔들흔들 열매', rarity: '신화', color: '#e2e8f0', skills: ['해진', '대기 균열', '해일 강타', '천지 진동'], mult: [1.6, 2.0, 2.7, 4.3] },
+  { id: 'nika', name: '니카니카 (기어5)', rarity: '신화', color: '#ffffff', skills: ['고무고무 로켓', '기간트 스탬프', '번개 잡기', '바즈랑 건'], mult: [1.7, 2.1, 2.9, 4.6] },
+  { id: 'ope', name: '수술수술 열매', rarity: '전설', color: '#22d3ee', skills: ['룸·택트', '감마 나이프', '카운터 쇼크', 'K-ROOM 파동'], mult: [1.4, 1.8, 2.4, 3.8] },
+  { id: 'tori', name: '불사조 열매', rarity: '전설', color: '#3b82f6', skills: ['푸른 불꽃탄', '봉황인', '재생의 날개', '불사조 환생'], mult: [1.3, 1.6, 2.2, 3.5] },
+  { id: 'doku', name: '독독 열매', rarity: '일반', color: '#a855f7', skills: ['히드라', '독구름', '베놈 로드', '베놈 데몬'], mult: [1.1, 1.4, 1.9, 2.9] }
+];
+
+const SWORDS = [
+  { id: 'cutlass', name: '해적 커틀러스', price: 0, dmg: 18, range: 68, color: '#cbd5e1', desc: '[약탈] 적 처치 시 베리 +25%' },
+  { id: 'oden', name: '쌍검 오뎅 이도류', price: 3500, dmg: 32, range: 78, color: '#c084fc', desc: '[도원십권] X자 쌍검기 발사' },
+  { id: 'gryphon', name: '명검 그리폰', price: 8500, dmg: 48, range: 85, color: '#fbbf24', desc: '[패왕일섬] 3타째 1.8초 기절 충격파' },
+  { id: 'murakumo', name: '무라쿠모기리', price: 16000, dmg: 68, range: 112, color: '#f87171', desc: '[대지진동] 초장거리 언월도 지진파' },
+  { id: 'scythe', name: '사신의 대낫', price: 28000, dmg: 88, range: 102, color: '#f43f5e', desc: '[영혼수확] 피해량 8% 흡혈 + 맹독' },
+  { id: 'saber', name: '쌍날 광선검', price: 45000, dmg: 112, range: 94, color: '#22d3ee', desc: '[선풍방어] 3타째 360도 회전 & 탄환 소멸' },
+  { id: 'zoro', name: '조로 삼도류', price: 75000, dmg: 145, range: 105, color: '#a855f7', desc: '[삼천세계] 3줄기 검기 + 3타 용권풍' },
+  { id: 'yoru', name: '흑도 요루', price: 130000, dmg: 195, range: 125, color: '#10b981', desc: '[세계최강] 에메랄드 대참격 + 패왕색 번개' }
+];
+
+// 13 Islands
+const ISLANDS = [
+  { id: 0, name: '시작의 항구', x: 0, y: 0, r: 420, color: '#3b8254', sand: '#e6c88a', lv: 1, enemy: '해적 견습생', boss: '알비다' },
+  { id: 1, name: '해적 만', x: 1150, y: -350, r: 460, color: '#4d7c3f', sand: '#e2c07d', lv: 15, enemy: '광대 해적단', boss: '광대 버기' },
+  { id: 2, name: '해군 본부 요새', x: -1100, y: -400, r: 520, color: '#64748b', sand: '#cbd5e1', lv: 35, enemy: '해군 일등병', boss: '대장 아카이누' },
+  { id: 3, name: '고대 유적섬', x: 300, y: 1200, r: 480, color: '#65a30d', sand: '#d6b872', lv: 60, enemy: '고대 병기', boss: '파시피스타' },
+  { id: 4, name: '스릴러 바크', x: -1250, y: 1150, r: 540, color: '#312e81', sand: '#475569', lv: 90, enemy: '좀비 해적', boss: '겟코 모리아' },
+  { id: 5, name: '에니에스 로비', x: 1550, y: 950, r: 520, color: '#0284c7', sand: '#bae6fd', lv: 125, enemy: 'CP9 요원', boss: '로브 루치' },
+  { id: 6, name: '임펠 다운', x: 1650, y: 2250, r: 540, color: '#7f1d1d', sand: '#991b1b', lv: 165, enemy: '지옥 옥졸수', boss: '독인간 마젤란' },
+  { id: 7, name: '하늘섬 스카이피아', x: -2300, y: -1350, r: 560, color: '#f8fafc', sand: '#fde047', lv: 210, enemy: '신병 전사', boss: '갓 에넬' },
+  { id: 8, name: '토트랜드', x: -2100, y: 150, r: 580, color: '#db2777', sand: '#fbcfe8', lv: 260, enemy: '비스킷 병사', boss: '사황 빅맘' },
+  { id: 9, name: '오니가시마', x: 2250, y: -1350, r: 600, color: '#581c87', sand: '#7e22ce', lv: 320, enemy: '백수 해적단', boss: '사황 카이도' },
+  { id: 10, name: '마린포드 전장', x: 1100, y: -2300, r: 600, color: '#334155', sand: '#94a3b8', lv: 390, enemy: '해군 본부 장교', boss: '원수 센고쿠' },
+  { id: 11, name: '엘바프 거인왕국', x: -1300, y: -2450, r: 620, color: '#15803d', sand: '#bbf7d0', lv: 470, enemy: '거인족 전사', boss: '사황 샹크스' },
+  { id: 12, name: '라프텔 최후의 섬', x: 2650, y: -2650, r: 650, color: '#b45309', sand: '#fde047', lv: 560, enemy: '로저 해적단 간부', boss: '해적왕 골 D. 로저' }
+];
+
+const QUESTS = [
+  { id: 0, title: '시작의 항구 해적 소탕', target: '해적 견습생', need: 4, rewardBeli: 1200, rewardExp: 180 },
+  { id: 1, title: '해적 만의 광대 버기 토벌', target: '광대 버기', need: 1, rewardBeli: 3000, rewardExp: 450 },
+  { id: 2, title: '해군 본부 대장 아카이누', target: '대장 아카이누', need: 1, rewardBeli: 7500, rewardExp: 1100 },
+  { id: 3, title: '스릴러 바크 겟코 모리아', target: '겟코 모리아', need: 1, rewardBeli: 14000, rewardExp: 2200 },
+  { id: 4, title: '사법의 섬 로브 루치', target: '로브 루치', need: 1, rewardBeli: 22000, rewardExp: 3500 },
+  { id: 5, title: '임펠 다운 마젤란 토벌', target: '독인간 마젤란', need: 1, rewardBeli: 34000, rewardExp: 5200 },
+  { id: 6, title: '하늘섬의 신 갓 에넬', target: '갓 에넬', need: 1, rewardBeli: 48000, rewardExp: 7800 },
+  { id: 7, title: '토트랜드 사황 빅맘', target: '사황 빅맘', need: 1, rewardBeli: 68000, rewardExp: 11000 },
+  { id: 8, title: '오니가시마 사황 카이도', target: '사황 카이도', need: 1, rewardBeli: 95000, rewardExp: 16000 },
+  { id: 9, title: '엘바프 사황 샹크스', target: '사황 샹크스', need: 1, rewardBeli: 140000, rewardExp: 24000 },
+  { id: 10, title: '라프텔 해적왕 골 D. 로저', target: '해적왕 골 D. 로저', need: 1, rewardBeli: 250000, rewardExp: 45000 }
+];
+
+// --- PLAYER STATE ---
+const player = {
+  x: 0, y: 0, vx: 0, vy: 0, r: 20, angle: 0,
+  lv: 1, exp: 0, maxExp: 100, sp: 3,
+  beli: 2500,
+  stats: { melee: 1, sword: 1, fruit: 1, defense: 1 },
+  hp: 200, maxHp: 200, en: 150, maxEn: 150,
+  fruitId: 'mera',
+  unlockedFruits: { mera: 1 }, // id -> mastery level
+  swordId: 'cutlass',
+  ownedSwords: { cutlass: 0 }, // id -> upgrade level (+0..+10)
+  combo: 0, atkCd: 0, dashCd: 0, swingAnim: 0,
+  skillCds: [0, 0, 0, 0],
+  activeQuest: 0, questProgress: 0
+};
+
+let enemies = [];
+let projectiles = [];
+let particles = [];
+let floatTexts = [];
+let cam = { x: 0, y: 0, shake: 0, zoom: 1 };
+let hitstop = 0;
+
+function getFruit() { return FRUITS.find(f => f.id === player.fruitId); }
+function getSword() { return SWORDS.find(s => s.id === player.swordId); }
+
+function recalcStats() {
+  player.maxHp = 180 + player.stats.defense * 35 + player.lv * 12;
+  player.maxEn = 140 + player.stats.fruit * 20 + player.lv * 8;
+  player.hp = Math.min(player.maxHp, player.hp);
+  player.en = Math.min(player.maxEn, player.en);
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.opacity = 1;
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.style.opacity = 0, 2200);
+}
+
+function triggerCutin(title, sub) {
+  const el = document.getElementById('cutin');
+  document.getElementById('cutin-title').textContent = title;
+  document.getElementById('cutin-sub').textContent = sub;
+  el.classList.add('show');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('show'), 1100);
+}
+
+// --- SPAWN ENEMIES ---
+function spawnIslandEnemies() {
+  enemies = [];
+  ISLANDS.forEach(isl => {
+    const baseHp = (90 + isl.lv * 26) * currentDiff.mult;
+    const baseDmg = (10 + isl.lv * 1.4) * currentDiff.mult;
+    for (let i = 0; i < 4; i++) {
+      const a = (Math.PI * 2 / 4) * i + 0.5;
+      const dist = isl.r * 0.45;
+      enemies.push({
+        islandId: isl.id, name: isl.enemy, isBoss: false,
+        x: isl.x + Math.cos(a) * dist, y: isl.y + Math.sin(a) * dist,
+        homeX: isl.x + Math.cos(a) * dist, homeY: isl.y + Math.sin(a) * dist,
+        r: 18, hp: baseHp, maxHp: baseHp, dmg: baseDmg, lv: isl.lv,
+        cd: 1.5, stun: 0, poison: 0, respawn: 0
+      });
+    }
+    const bossHp = baseHp * 4.5;
+    enemies.push({
+      islandId: isl.id, name: isl.boss, isBoss: true,
+      x: isl.x, y: isl.y - isl.r * 0.3,
+      homeX: isl.x, homeY: isl.y - isl.r * 0.3,
+      r: 30, hp: bossHp, maxHp: bossHp, dmg: baseDmg * 1.8, lv: isl.lv + 5,
+      cd: 1.8, stun: 0, poison: 0, respawn: 0
+    });
+  });
+}
+spawnIslandEnemies();
+
+// --- INPUT HANDLING ---
+const keys = {};
+window.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code === 'Space') dash();
+  if (e.code === 'KeyZ') useSkill(0);
+  if (e.code === 'KeyX') useSkill(1);
+  if (e.code === 'KeyC') useSkill(2);
+  if (e.code === 'KeyV') useSkill(3);
+  if (e.code === 'KeyB') openModal('fruit-modal');
+  if (e.code === 'KeyK') openModal('sword-modal');
+  if (e.code === 'KeyQ') openModal('quest-modal');
+  if (e.code === 'KeyS') openModal('stat-modal');
+  if (e.code === 'KeyN') openModal('diff-modal');
+  if (e.code === 'Escape') closeModals();
+});
+window.addEventListener('keyup', e => keys[e.code] = false);
+
+canvas.addEventListener('pointerdown', e => {
+  if (e.target !== canvas) return;
+  const wx = e.clientX - canvas.width / 2 + cam.x;
+  const wy = e.clientY - canvas.height / 2 + cam.y;
+  player.angle = Math.atan2(wy - player.y, wx - player.x);
+  basicAttack();
+});
+
+// Virtual Joystick
+let joy = { active: false, id: null, dx: 0, dy: 0 };
+const joyZone = document.getElementById('joy-zone');
+const joyKnob = document.getElementById('joy-knob');
+
+joyZone.addEventListener('pointerdown', e => {
+  e.stopPropagation();
+  joy.active = true;
+  joy.id = e.pointerId;
+  joyZone.setPointerCapture(e.pointerId);
+  updateJoy(e);
+});
+joyZone.addEventListener('pointermove', e => {
+  if (joy.active && e.pointerId === joy.id) updateJoy(e);
+});
+joyZone.addEventListener('pointerup', e => {
+  if (e.pointerId === joy.id) {
+    joy.active = false; joy.dx = 0; joy.dy = 0;
+    joyKnob.style.transform = 'translate(0px, 0px)';
+  }
+});
+function updateJoy(e) {
+  const rect = joyZone.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  let dx = e.clientX - cx, dy = e.clientY - cy;
+  const dist = Math.hypot(dx, dy);
+  const max = 45;
+  if (dist > max) { dx = (dx / dist) * max; dy = (dy / dist) * max; }
+  joy.dx = dx / max;
+  joy.dy = dy / max;
+  joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+}
+
+// Touch Action Buttons with Auto-Aim
+function autoAimNearest() {
+  let nearest = null, best = 480;
+  for (const en of enemies) {
+    if (en.hp <= 0) continue;
+    const d = Math.hypot(en.x - player.x, en.y - player.y);
+    if (d < best) { best = d; nearest = en; }
+  }
+  if (nearest) player.angle = Math.atan2(nearest.y - player.y, nearest.x - player.x);
+}
+document.getElementById('btn-atk').addEventListener('pointerdown', e => { e.stopPropagation(); autoAimNearest(); basicAttack(); });
+document.getElementById('btn-dash').addEventListener('pointerdown', e => { e.stopPropagation(); dash(); });
+document.getElementById('btn-z').addEventListener('pointerdown', e => { e.stopPropagation(); autoAimNearest(); useSkill(0); });
+document.getElementById('btn-x').addEventListener('pointerdown', e => { e.stopPropagation(); autoAimNearest(); useSkill(1); });
+document.getElementById('btn-c').addEventListener('pointerdown', e => { e.stopPropagation(); autoAimNearest(); useSkill(2); });
+document.getElementById('btn-v').addEventListener('pointerdown', e => { e.stopPropagation(); autoAimNearest(); useSkill(3); });
+
+// --- COMBAT ---
+function dash() {
+  if (player.dashCd > 0) return;
+  player.dashCd = 0.85;
+  player.vx += Math.cos(player.angle) * 680;
+  player.vy += Math.sin(player.angle) * 680;
+  for (let i = 0; i < 10; i++) {
+    particles.push({ x: player.x, y: player.y, vx: (Math.random()-0.5)*160, vy: (Math.random()-0.5)*160, r: 5, color: '#7dd3fc', life: 0.35 });
+  }
+}
+
+function basicAttack() {
+  if (player.atkCd > 0) return;
+  const sw = getSword();
+  const upg = player.ownedSwords[sw.id] || 0;
+  player.atkCd = sw.id === 'oden' ? 0.24 : 0.3;
+  player.swingAnim = 0.22;
+  player.combo = (player.combo + 1) % 3;
+
+  const baseDmg = (sw.dmg + upg * 12) * (1 + player.stats.sword * 0.16);
+  const isThird = player.combo === 2;
+
+  // Melee Arc Hit
+  enemies.forEach(en => {
+    if (en.hp <= 0) return;
+    const dx = en.x - player.x, dy = en.y - player.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist <= sw.range + en.r) {
+      let diff = Math.abs(Math.atan2(dy, dx) - player.angle);
+      if (diff > Math.PI) diff = Math.PI * 2 - diff;
+      if (diff < 1.35 || (isThird && sw.id === 'saber')) {
+        dealDamage(en, baseDmg * (isThird ? 1.45 : 1), sw.color, upg >= 5);
+        if (sw.id === 'gryphon' && isThird) en.stun = 1.8;
+        if (sw.id === 'scythe') { player.hp = Math.min(player.maxHp, player.hp + baseDmg * 0.08); en.poison = 3; }
+      }
+    }
+  });
+
+  // Sword Projectiles
+  if (sw.id === 'oden') {
+    [-0.18, 0.18].forEach(off => spawnSlash(player.angle + off, baseDmg * 0.65, '#c084fc', 540, 22));
+  } else if (sw.id === 'zoro') {
+    [-0.25, 0, 0.25].forEach(off => spawnSlash(player.angle + off, baseDmg * 0.6, '#a855f7', 580, 26));
+    if (isThird) spawnSlash(player.angle, baseDmg * 1.2, '#e879f9', 420, 56);
+  } else if (sw.id === 'yoru') {
+    spawnSlash(player.angle, baseDmg * 0.9, '#10b981', 680, 44);
+  } else if (isThird && sw.id === 'murakumo') {
+    spawnSlash(player.angle, baseDmg * 1.1, '#f87171', 500, 48);
+  }
+  if (isThird && sw.id === 'saber') {
+    projectiles = projectiles.filter(p => p.fromPlayer);
+  }
+}
+
+function spawnSlash(ang, dmg, color, speed, size) {
+  projectiles.push({
+    fromPlayer: true, x: player.x + Math.cos(ang)*24, y: player.y + Math.sin(ang)*24,
+    vx: Math.cos(ang)*speed, vy: Math.sin(ang)*speed, r: size, dmg, color, life: 0.7, pierce: true
+  });
+}
+
+function useSkill(idx) {
+  if (player.skillCds[idx] > 0) return;
+  const cost = [20, 35, 50, 75][idx];
+  if (player.en < cost) { showToast('기력이 부족합니다!'); return; }
+  player.en -= cost;
+  player.skillCds[idx] = [2.5, 4.5, 7.0, 11.0][idx];
+
+  const fr = getFruit();
+  const mastery = player.unlockedFruits[fr.id] || 1;
+  const dmg = (35 + player.stats.fruit * 18) * fr.mult[idx] * (1 + (mastery - 1) * 0.08);
+
+  if (idx >= 2) {
+    triggerCutin(`${fr.skills[idx]}!`, `${fr.name} · 숙련도 Lv.${mastery}`);
+    cam.shake = idx === 3 ? 18 : 10;
+    hitstop = 0.06;
+  }
+
+  if (idx === 0) {
+    projectiles.push({ fromPlayer: true, x: player.x, y: player.y, vx: Math.cos(player.angle)*620, vy: Math.sin(player.angle)*620, r: 24, dmg, color: fr.color, life: 0.9, pierce: false });
+  } else if (idx === 1) {
+    for (let i = -2; i <= 2; i++) {
+      const a = player.angle + i * 0.22;
+      projectiles.push({ fromPlayer: true, x: player.x, y: player.y, vx: Math.cos(a)*520, vy: Math.sin(a)*520, r: 20, dmg: dmg * 0.65, color: fr.color, life: 0.85, pierce: true });
+    }
+  } else if (idx === 2) {
+    for (let i = 0; i < 8; i++) {
+      const a = (Math.PI * 2 / 8) * i;
+      projectiles.push({ fromPlayer: true, x: player.x, y: player.y, vx: Math.cos(a)*460, vy: Math.sin(a)*460, r: 30, dmg: dmg * 0.85, color: fr.color, life: 0.95, pierce: true });
+    }
+  } else if (idx === 3) {
+    projectiles.push({ fromPlayer: true, x: player.x + Math.cos(player.angle)*40, y: player.y + Math.sin(player.angle)*40, vx: Math.cos(player.angle)*480, vy: Math.sin(player.angle)*480, r: 78, dmg, color: fr.color, life: 1.2, pierce: true });
+  }
+}
+
+function dealDamage(en, amount, color, haki) {
+  const finalDmg = Math.round(amount);
+  en.hp -= finalDmg;
+  floatTexts.push({ x: en.x + (Math.random()-0.5)*20, y: en.y - 20, txt: `-${finalDmg}`, color: haki ? '#ef4444' : color, life: 0.8 });
+  for (let i = 0; i < (haki ? 10 : 5); i++) {
+    particles.push({ x: en.x, y: en.y, vx: (Math.random()-0.5)*220, vy: (Math.random()-0.5)*220, r: haki ? 5 : 3.5, color: haki ? '#dc2626' : color, life: 0.35 });
+  }
+  if (en.hp <= 0) {
+    en.hp = 0;
+    en.respawn = en.isBoss ? 12 : 6;
+    const swBonus = player.swordId === 'cutlass' ? 1.25 : 1;
+    const gainBeli = Math.round((en.isBoss ? 450 + en.lv * 38 : 85 + en.lv * 9) * currentDiff.reward * swBonus);
+    const gainExp = Math.round((en.isBoss ? 160 + en.lv * 16 : 35 + en.lv * 4) * currentDiff.reward);
+    player.beli += gainBeli;
+    gainExperience(gainExp);
+
+    const q = QUESTS[player.activeQuest];
+    if (q && en.name === q.target) {
+      player.questProgress++;
+      if (player.questProgress >= q.need) {
+        player.beli += Math.round(q.rewardBeli * currentDiff.reward);
+        gainExperience(Math.round(q.rewardExp * currentDiff.reward));
+        showToast(`🎉 퀘스트 완료! +${q.rewardBeli.toLocaleString()} Beli`);
+        player.questProgress = 0;
+        if (player.activeQuest < QUESTS.length - 1) player.activeQuest++;
+      }
+    }
+  }
+}
+
+function gainExperience(amt) {
+  player.exp += amt;
+  while (player.exp >= player.maxExp) {
+    player.exp -= player.maxExp;
+    player.lv++;
+    player.sp += 3;
+    player.maxExp = Math.round(player.maxExp * 1.18);
+    recalcStats();
+    player.hp = player.maxHp;
+    player.en = player.maxEn;
+    showToast(`⬆️ LEVEL UP! Lv.${player.lv} 달성! (스탯 +3)`);
+  }
+}
+
+// --- MODALS & UI ---
+function openModal(id) {
+  closeModals();
+  document.getElementById(id).classList.add('open');
+  if (id === 'fruit-modal') renderFruits();
+  if (id === 'sword-modal') renderSwords();
+  if (id === 'quest-modal') renderQuests();
+  if (id === 'stat-modal') renderStats();
+  if (id === 'diff-modal') renderDiffs();
+}
+function closeModals() {
+  document.querySelectorAll('.modal-backdrop').forEach(m => m.classList.remove('open'));
+}
+
+function rollFruit(tier) {
+  const cost = tier === 1 ? 1500 : 6000;
+  if (player.beli < cost) { showToast('베리(Beli)가 부족합니다!'); return; }
+  player.beli -= cost;
+
+  const r = Math.random() * 100;
+  let rarity = '일반';
+  if (tier === 1) {
+    if (r < 6) rarity = '신화';
+    else if (r < 22) rarity = '전설';
+    else if (r < 55) rarity = '희귀';
+  } else {
+    if (r < 20) rarity = '신화';
+    else if (r < 55) rarity = '전설';
+    else if (r < 90) rarity = '희귀';
+  }
+  const pool = FRUITS.filter(f => f.rarity === rarity);
+  const picked = pool[Math.floor(Math.random() * pool.length)];
+
+  if (player.unlockedFruits[picked.id]) {
+    player.unlockedFruits[picked.id]++;
+    const refund = Math.round(cost * 0.5);
+    player.beli += refund;
+    document.getElementById('gacha-result').textContent = `✨ 중복 [${picked.rarity}] ${picked.name}! 숙련도 Lv.${player.unlockedFruits[picked.id]} (+${refund} Beli 환급)`;
+  } else {
+    player.unlockedFruits[picked.id] = 1;
+    player.fruitId = picked.id;
+    document.getElementById('gacha-result').textContent = `🎉 신규 획득! [${picked.rarity}] ${picked.name} 장착 완료!`;
+    triggerCutin(picked.name, `${picked.rarity} 등급 악마의 열매 획득!`);
+  }
+  renderFruits();
+}
+
+function renderFruits() {
+  document.getElementById('gacha-result').textContent = `보유 베리: ${player.beli.toLocaleString()} Beli`;
+  const list = document.getElementById('fruit-list');
+  list.innerHTML = FRUITS.map(f => {
+    const ownedLv = player.unlockedFruits[f.id];
+    const isEq = player.fruitId === f.id;
+    return `<div class="card ${isEq ? 'active' : ''}">
+      <div class="row"><span style="color:${f.color}">${f.name}</span><span>[${f.rarity}]</span></div>
+      <div style="font-size:11px; color:#cbd5e1;">스킬: ${f.skills.join(' · ')}</div>
+      <div class="row" style="margin-top:4px;">
+        <span style="font-size:11px; color:#fde047;">${ownedLv ? `해금됨 (숙련도 Lv.${ownedLv})` : '🔒 미획득 (뽑기로 획득)'}</span>
+        <button class="action-btn ${isEq ? 'green' : ''}" ${!ownedLv ? 'disabled' : ''} onclick="equipFruit('${f.id}')">${isEq ? '장착중' : (ownedLv ? '장착' : '잠김')}</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+function equipFruit(id) { player.fruitId = id; renderFruits(); showToast(`🍎 ${getFruit().name} 장착!`); }
+
+function renderSwords() {
+  const list = document.getElementById('sword-list');
+  list.innerHTML = SWORDS.map(s => {
+    const owned = player.ownedSwords[s.id] !== undefined;
+    const upg = player.ownedSwords[s.id] || 0;
+    const isEq = player.swordId === s.id;
+    const upgCost = (upg + 1) * 1200;
+    return `<div class="card ${isEq ? 'active' : ''}">
+      <div class="row"><span style="color:${s.color}">${s.name} ${owned ? `+${upg}` : ''}</span><span>공격력 ${s.dmg + upg*12}</span></div>
+      <div style="font-size:11px; color:#94a3b8;">${s.desc}</div>
+      <div style="display:flex; gap:6px; margin-top:4px;">
+        ${!owned
+          ? `<button class="action-btn gold" onclick="buySword('${s.id}', ${s.price})">구매 (${s.price.toLocaleString()} Beli)</button>`
+          : `<button class="action-btn ${isEq ? 'green' : ''}" onclick="equipSword('${s.id}')">${isEq ? '장착중' : '장착'}</button>
+             ${upg < 10 ? `<button class="action-btn gold" onclick="upgradeSword('${s.id}', ${upgCost})">+1 강화 (${upgCost.toLocaleString()})</button>` : '<span style="font-size:11px;color:#fde047;">MAX</span>'}`
+        }
+      </div>
+    </div>`;
+  }).join('');
+}
+function buySword(id, price) {
+  if (player.beli < price) { showToast('베리가 부족합니다!'); return; }
+  player.beli -= price;
+  player.ownedSwords[id] = 0;
+  player.swordId = id;
+  renderSwords();
+}
+function equipSword(id) { player.swordId = id; renderSwords(); }
+function upgradeSword(id, cost) {
+  if (player.beli < cost) { showToast('베리가 부족합니다!'); return; }
+  player.beli -= cost;
+  player.ownedSwords[id]++;
+  if (player.ownedSwords[id] === 5) showToast('⚡ +5강 달성! 패왕색 흑적 번개 해금!');
+  renderSwords();
+}
+
+function renderQuests() {
+  document.getElementById('quest-list').innerHTML = QUESTS.map((q, i) => {
+    const active = player.activeQuest === i;
+    return `<div class="card ${active ? 'active' : ''}">
+      <div class="row"><span>${q.title}</span><span>목표: ${q.target} (${active ? player.questProgress : 0}/${q.need})</span></div>
+      <div style="font-size:11px; color:#fde047;">보상: ${q.rewardBeli.toLocaleString()} Beli / ${q.rewardExp.toLocaleString()} EXP</div>
+      <button class="action-btn ${active ? 'green' : ''}" onclick="player.activeQuest=${i};player.questProgress=0;renderQuests();">${active ? '진행중' : '임무 수락'}</button>
+    </div>`;
+  }).join('');
+}
+
+function renderStats() {
+  const labels = [
+    ['melee', '격투 (체력/이동)', '이동속도 및 기본 체력 보조'],
+    ['sword', '검술 (명검 공격력)', '모든 명검 기본 공격 및 검기 피해 증가'],
+    ['fruit', '악마의 열매 (스킬/기력)', 'Z/X/C/V 열매 스킬 피해 및 최대 기력 증가'],
+    ['defense', '방어력 (최대 체력)', '최대 체력 대폭 증가']
+  ];
+  document.getElementById('stat-list').innerHTML = `<div style="color:#fde047;font-weight:bold;">잔여 스탯 포인트: ${player.sp}</div>` + labels.map(([k, title, desc]) => `
+    <div class="card">
+      <div class="row"><span>${title} : Lv.${player.stats[k]}</span><button class="action-btn gold" ${player.sp<=0?'disabled':''} onclick="addStat('${k}')">+1 투자</button></div>
+      <div style="font-size:11px;color:#94a3b8;">${desc}</div>
+    </div>`).join('');
+}
+function addStat(k) {
+  if (player.sp <= 0) return;
+  player.sp--; player.stats[k]++; recalcStats(); renderStats();
+}
+
+function renderDiffs() {
+  document.getElementById('diff-list').innerHTML = DIFFICULTIES.map(d => `
+    <div class="card ${currentDiff.id === d.id ? 'active' : ''}">
+      <div class="row"><span style="color:${d.color}">${d.name}</span><button class="action-btn" style="background:${d.color}" onclick="setDiff('${d.id}')">선택</button></div>
+      <div style="font-size:12px;color:#cbd5e1;">${d.desc}</div>
+    </div>`).join('');
+}
+function setDiff(id) {
+  currentDiff = DIFFICULTIES.find(d => d.id === id);
+  spawnIslandEnemies();
+  renderDiffs();
+  showToast(`⚙️ 난이도 변경: ${currentDiff.name}`);
+}
+
+// --- MAIN LOOP ---
+let lastTime = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+
+  if (hitstop > 0) {
+    hitstop -= dt;
+  } else {
+    update(dt);
+  }
+  render();
+  requestAnimationFrame(loop);
+}
+
+function update(dt) {
+  // Cooldowns & Regen
+  player.atkCd = Math.max(0, player.atkCd - dt);
+  player.dashCd = Math.max(0, player.dashCd - dt);
+  player.swingAnim = Math.max(0, player.swingAnim - dt);
+  for (let i = 0; i < 4; i++) player.skillCds[i] = Math.max(0, player.skillCds[i] - dt);
+
+  player.hp = Math.min(player.maxHp, player.hp + player.maxHp * 0.015 * dt);
+  player.en = Math.min(player.maxEn, player.en + player.maxEn * 0.06 * dt);
+
+  // Movement
+  let mx = joy.dx, my = joy.dy;
+  if (keys['KeyW'] || keys['ArrowUp']) my -= 1;
+  if (keys['KeyS'] || keys['ArrowDown']) my += 1;
+  if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
+  if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
+
+  const len = Math.hypot(mx, my);
+  if (len > 0.05) {
+    mx /= Math.max(1, len); my /= Math.max(1, len);
+    player.angle = Math.atan2(my, mx);
+  }
+  const speed = 260 + player.stats.melee * 2;
+  player.vx += (mx * speed - player.vx) * 10 * dt;
+  player.vy += (my * speed - player.vy) * 10 * dt;
+  player.x += player.vx * dt;
+  player.y += player.vy * dt;
+
+  // Enemies AI
+  enemies.forEach(en => {
+    if (en.hp <= 0) {
+      en.respawn -= dt;
+      if (en.respawn <= 0) {
+        en.hp = en.maxHp; en.x = en.homeX; en.y = en.homeY; en.poison = 0;
+      }
+      return;
+    }
+    if (en.poison > 0) {
+      en.poison -= dt;
+      en.hp -= en.maxHp * 0.03 * dt;
+    }
+    if (en.stun > 0) { en.stun -= dt; return; }
+
+    const dist = Math.hypot(player.x - en.x, player.y - en.y);
+    const aggro = en.isBoss ? 520 : 380;
+    if (dist < aggro) {
+      const ang = Math.atan2(player.y - en.y, player.x - en.x);
+      if (dist > en.r + player.r + 12) {
+        const spd = (en.isBoss ? 145 : 120) * (currentDiff.id === 'nightmare' ? 1.25 : 1);
+        en.x += Math.cos(ang) * spd * dt;
+        en.y += Math.sin(ang) * spd * dt;
+      }
+      en.cd -= dt;
+      const enraged = en.isBoss && (en.hp < en.maxHp * 0.5 || currentDiff.id === 'nightmare');
+      if (en.cd <= 0) {
+        en.cd = enraged ? 1.1 : 1.7;
+        if (dist < en.r + player.r + 35) {
+          player.hp -= en.dmg;
+          cam.shake = 6;
+        }
+        if (en.isBoss || en.lv >= 35) {
+          const count = enraged ? 8 : 1;
+          for (let k = 0; k < count; k++) {
+            const shotAng = enraged ? (Math.PI * 2 / count) * k : ang;
+            projectiles.push({
+              fromPlayer: false, x: en.x, y: en.y,
+              vx: Math.cos(shotAng) * 320, vy: Math.sin(shotAng) * 320,
+              r: 10, dmg: en.dmg * 0.75, color: enraged ? '#ef4444' : '#fb923c', life: 1.6
+            });
+          }
+        }
+      }
+    }
+  });
+
+  if (player.hp <= 0) {
+    player.hp = player.maxHp;
+    player.x = 0; player.y = 0;
+    showToast('💀 전투 불능! 시작의 항구에서 부활했습니다.');
+  }
+
+  // Projectiles
+  for (let i = projectiles.length - 1; i >= 0; i--) {
+    const p = projectiles[i];
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.life -= dt;
+    if (p.life <= 0) { projectiles.splice(i, 1); continue; }
+
+    if (p.fromPlayer) {
+      for (const en of enemies) {
+        if (en.hp > 0 && Math.hypot(en.x - p.x, en.y - p.y) < en.r + p.r) {
+          dealDamage(en, p.dmg, p.color, false);
+          if (!p.pierce) { projectiles.splice(i, 1); break; }
+        }
+      }
+    } else if (Math.hypot(player.x - p.x, player.y - p.y) < player.r + p.r) {
+      player.hp -= p.dmg;
+      cam.shake = 5;
+      projectiles.splice(i, 1);
+    }
+  }
+
+  // Particles & Float Text
+  particles.forEach(pt => { pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.life -= dt; });
+  particles = particles.filter(pt => pt.life > 0);
+  floatTexts.forEach(ft => { ft.y -= 35 * dt; ft.life -= dt; });
+  floatTexts = floatTexts.filter(ft => ft.life > 0);
+
+  // Camera
+  cam.x += (player.x - cam.x) * 8 * dt;
+  cam.y += (player.y - cam.y) * 8 * dt;
+  cam.shake = Math.max(0, cam.shake - 35 * dt);
+
+  updateHUD();
+}
+
+function updateHUD() {
+  const fr = getFruit(), sw = getSword();
+  document.getElementById('lv-txt').textContent = `Lv.${player.lv} 해적`;
+  const db = document.getElementById('diff-badge');
+  db.textContent = currentDiff.name;
+  db.style.background = currentDiff.color;
+
+  document.getElementById('hp-bar').style.width = `${Math.max(0, player.hp / player.maxHp * 100)}%`;
+  document.getElementById('en-bar').style.width = `${Math.max(0, player.en / player.maxEn * 100)}%`;
+  document.getElementById('exp-bar').style.width = `${Math.min(100, player.exp / player.maxExp * 100)}%`;
+  document.getElementById('beli-txt').textContent = player.beli.toLocaleString();
+  document.getElementById('equip-txt').textContent = `🍎 ${fr.name.replace(' 열매','')} | ⚔️ ${sw.name}`;
+  document.getElementById('sp-txt').textContent = player.sp;
+
+  for (let i = 0; i < 4; i++) {
+    document.getElementById(`sk-${i}`).textContent = fr.skills[i];
+    const cdEl = document.getElementById(`cd-${i}`);
+    if (player.skillCds[i] > 0) {
+      cdEl.style.display = 'flex';
+      cdEl.textContent = player.skillCds[i].toFixed(1);
+    } else cdEl.style.display = 'none';
+  }
+
+  // Nearest island
+  let nearIsl = ISLANDS[0], best = Infinity;
+  ISLANDS.forEach(isl => {
+    const d = Math.hypot(player.x - isl.x, player.y - isl.y);
+    if (d < best) { best = d; nearIsl = isl; }
+  });
+  document.getElementById('island-label').textContent = best < nearIsl.r + 120
+    ? `📍 ${nearIsl.name} (권장 Lv.${nearIsl.lv})`
+    : `🌊 위대한 항로 (가장 가까운 섬: ${nearIsl.name})`;
+}
+
+// --- RENDERING ---
+function render() {
+  const w = canvas.width, h = canvas.height;
+  ctx.fillStyle = '#072a47';
+  ctx.fillRect(0, 0, w, h);
+
+  ctx.save();
+  const sx = (Math.random() - 0.5) * cam.shake;
+  const sy = (Math.random() - 0.5) * cam.shake;
+  ctx.translate(w / 2 - cam.x + sx, h / 2 - cam.y + sy);
+
+  // Sea Grid / Waves
+  ctx.strokeStyle = 'rgba(125, 211, 252, 0.08)';
+  ctx.lineWidth = 2;
+  const grid = 160;
+  const startX = Math.floor((cam.x - w/2) / grid) * grid;
+  const startY = Math.floor((cam.y - h/2) / grid) * grid;
+  for (let gx = startX; gx < cam.x + w/2 + grid; gx += grid) {
+    ctx.beginPath(); ctx.moveTo(gx, cam.y - h/2); ctx.lineTo(gx, cam.y + h/2); ctx.stroke();
+  }
+  for (let gy = startY; gy < cam.y + h/2 + grid; gy += grid) {
+    ctx.beginPath(); ctx.moveTo(cam.x - w/2, gy); ctx.lineTo(cam.x + w/2, gy); ctx.stroke();
+  }
+
+  // Islands
+  ISLANDS.forEach(isl => {
+    ctx.beginPath(); ctx.arc(isl.x, isl.y, isl.r + 24, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.18)'; ctx.fill();
+
+    ctx.beginPath(); ctx.arc(isl.x, isl.y, isl.r, 0, Math.PI * 2);
+    ctx.fillStyle = isl.sand; ctx.fill();
+
+    ctx.beginPath(); ctx.arc(isl.x, isl.y, isl.r * 0.85, 0, Math.PI * 2);
+    ctx.fillStyle = isl.color; ctx.fill();
+
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.font = 'bold 16px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`${isl.name} (Lv.${isl.lv}+)`, isl.x, isl.y - isl.r + 36);
+  });
+
+  // Enemies
+  enemies.forEach(en => {
+    if (en.hp <= 0) return;
+    ctx.save();
+    ctx.translate(en.x, en.y);
+    if (en.isBoss && en.hp < en.maxHp * 0.5) {
+      ctx.beginPath(); ctx.arc(0, 0, en.r + 10, 0, Math.PI * 2);
+      ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 3; ctx.stroke();
+    }
+    ctx.beginPath(); ctx.arc(0, 0, en.r, 0, Math.PI * 2);
+    ctx.fillStyle = en.isBoss ? '#991b1b' : '#334155';
+    ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = en.isBoss ? '#fde047' : '#94a3b8';
+    ctx.stroke();
+
+    // HP Bar
+    const bw = en.isBoss ? 76 : 44;
+    ctx.fillStyle = '#0f172a'; ctx.fillRect(-bw/2, -en.r - 14, bw, 6);
+    ctx.fillStyle = en.isBoss ? '#f59e0b' : '#ef4444';
+    ctx.fillRect(-bw/2, -en.r - 14, bw * (en.hp / en.maxHp), 6);
+
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(en.name, 0, -en.r - 18);
+    ctx.restore();
+  });
+
+  // Player
+  ctx.save();
+  ctx.translate(player.x, player.y);
+  const sw = getSword();
+  const swingOff = player.swingAnim > 0 ? Math.sin(player.swingAnim * 28) * 1.4 : 0;
+
+  // Render Sword(s)
+  ctx.save();
+  ctx.rotate(player.angle + swingOff);
+  ctx.strokeStyle = sw.color;
+  ctx.lineWidth = sw.id === 'yoru' || sw.id === 'murakumo' ? 6 : 4;
+  ctx.beginPath(); ctx.moveTo(14, 10); ctx.lineTo(14 + sw.range * 0.65, 10); ctx.stroke();
+  if (sw.id === 'oden' || sw.id === 'zoro') {
+    ctx.beginPath(); ctx.moveTo(14, -10); ctx.lineTo(14 + sw.range * 0.65, -10); ctx.stroke();
+  }
+  if (sw.id === 'zoro') {
+    ctx.strokeStyle = '#fff';
+    ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(16 + sw.range * 0.7, 0); ctx.stroke();
+  }
+  ctx.restore();
+
+  // Body
+  ctx.beginPath(); ctx.arc(0, 0, player.r, 0, Math.PI * 2);
+  ctx.fillStyle = '#2563eb'; ctx.fill();
+  ctx.lineWidth = 3; ctx.strokeStyle = '#fde047'; ctx.stroke();
+  // Straw Hat Brim
+  ctx.beginPath(); ctx.arc(0, 0, 13, 0, Math.PI * 2);
+  ctx.fillStyle = '#facc15'; ctx.fill();
+  ctx.restore();
+
+  // Projectiles
+  projectiles.forEach(p => {
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    ctx.fillStyle = p.color; ctx.fill();
+  });
+
+  // Particles
+  particles.forEach(pt => {
+    ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+    ctx.fillStyle = pt.color; ctx.fill();
+  });
+
+  // Floating Damage
+  floatTexts.forEach(ft => {
+    ctx.fillStyle = ft.color;
+    ctx.font = 'bold 15px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(ft.txt, ft.x, ft.y);
+  });
+
+  ctx.restore();
+
+  // Render Minimap
+  mctx.fillStyle = '#061526';
+  mctx.fillRect(0, 0, 150, 150);
+  const scale = 0.022;
+  ISLANDS.forEach(isl => {
+    const mx = 75 + (isl.x - player.x) * scale;
+    const my = 75 + (isl.y - player.y) * scale;
+    mctx.beginPath(); mctx.arc(mx, my, Math.max(3, isl.r * scale), 0, Math.PI * 2);
+    mctx.fillStyle = isl.color; mctx.fill();
+  });
+  mctx.beginPath(); mctx.arc(75, 75, 3.5, 0, Math.PI * 2);
+  mctx.fillStyle = '#fde047'; mctx.fill();
+}
+
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
